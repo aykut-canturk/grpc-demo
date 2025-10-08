@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>gRPC Demo - Frontend</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 0.95em;
+        }
+
+        .info-box {
+            background: #f8f9fa;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 25px;
+            border-radius: 5px;
+        }
+
+        .info-box h3 {
+            color: #667eea;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .info-box p {
+            color: #555;
+            font-size: 0.9em;
+            line-height: 1.6;
+        }
+
+        .button-container {
+            text-align: center;
+            margin: 30px 0;
+        }
+
+        #triggerButton {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 18px 50px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(102, 126, 234, 0.4);
+            font-weight: 600;
+        }
+
+        #triggerButton:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.6);
+        }
+
+        #triggerButton:active {
+            transform: translateY(0);
+        }
+
+        #triggerButton:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .response-container {
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 10px;
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .response-container.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            display: block;
+        }
+
+        .response-container.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            display: block;
+        }
+
+        .response-container h3 {
+            margin-bottom: 10px;
+            color: #155724;
+        }
+
+        .response-container.error h3 {
+            color: #721c24;
+        }
+
+        .response-content {
+            background: white;
+            padding: 12px;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85em;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .flow-diagram {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 25px;
+            text-align: center;
+            font-size: 0.85em;
+            color: #555;
+        }
+
+        .flow-diagram .step {
+            display: inline-block;
+            margin: 5px;
+            padding: 8px 15px;
+            background: white;
+            border-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        .flow-diagram .arrow {
+            display: inline-block;
+            margin: 0 5px;
+            color: #667eea;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 gRPC Demo</h1>
+        <p class="subtitle">FastAPI + gRPC + RabbitMQ Örneği</p>
+
+        <div class="info-box">
+            <h3>📋 Nasıl Çalışır?</h3>
+            <p>
+                1. Butona tıkladığınızda <strong>API 1</strong> (HTTP) çağrılır<br>
+                2. API 1, <strong>gRPC</strong> ile <strong>API 2</strong>'yi çağırır<br>
+                3. API 2, mesajı <strong>RabbitMQ</strong> kuyruğuna yazar<br>
+                4. <strong>Logger Service</strong> kuyruktan okur ve dosyaya kaydeder
+            </p>
+        </div>
+
+        <div class="button-container">
+            <button id="triggerButton" onclick="triggerLog()">
+                📝 Log Gönder
+            </button>
+        </div>
+
+        <div id="responseContainer" class="response-container">
+            <h3 id="responseTitle">Yanıt</h3>
+            <div id="responseContent" class="response-content"></div>
+        </div>
+
+        <div class="flow-diagram">
+            <div class="step">HTML</div>
+            <span class="arrow">→</span>
+            <div class="step">API 1 (HTTP)</div>
+            <span class="arrow">→</span>
+            <div class="step">API 2 (gRPC)</div>
+            <span class="arrow">→</span>
+            <div class="step">RabbitMQ</div>
+            <span class="arrow">→</span>
+            <div class="step">Logger</div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:8001/trigger';
+
+        async function triggerLog() {
+            const button = document.getElementById('triggerButton');
+            const responseContainer = document.getElementById('responseContainer');
+            const responseTitle = document.getElementById('responseTitle');
+            const responseContent = document.getElementById('responseContent');
+
+            // Disable button and show loading
+            button.disabled = true;
+            button.innerHTML = '<span class="loading"></span> İşleniyor...';
+            
+            // Hide previous response
+            responseContainer.className = 'response-container';
+            responseContainer.style.display = 'none';
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    responseContainer.className = 'response-container success';
+                    responseTitle.textContent = '✅ Başarılı!';
+                    responseContent.textContent = JSON.stringify(data, null, 2);
+                } else {
+                    responseContainer.className = 'response-container error';
+                    responseTitle.textContent = '❌ Hata!';
+                    responseContent.textContent = JSON.stringify(data, null, 2);
+                }
+            } catch (error) {
+                responseContainer.className = 'response-container error';
+                responseTitle.textContent = '❌ Bağlantı Hatası!';
+                responseContent.textContent = `API'ye bağlanılamadı. Lütfen servislerin çalıştığından emin olun.\n\nHata: ${error.message}`;
+            } finally {
+                // Re-enable button
+                button.disabled = false;
+                button.innerHTML = '📝 Log Gönder';
+            }
+        }
+
+        // Check API health on page load
+        window.addEventListener('load', async () => {
+            try {
+                const response = await fetch('http://localhost:8001/', {
+                    method: 'GET',
+                });
+                if (response.ok) {
+                    console.log('✓ API 1 is running');
+                }
+            } catch (error) {
+                console.warn('⚠ API 1 is not reachable. Make sure services are running.');
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  # RabbitMQ Message Queue
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: grpc-demo-rabbitmq
+    ports:
+      - "5672:5672"    # AMQP port
+      - "15672:15672"  # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - grpc-network
+
+  # API 2 - gRPC Server + Queue Publisher
+  api2:
+    build:
+      context: ./api2
+      dockerfile: Dockerfile
+    container_name: grpc-demo-api2
+    ports:
+      - "50051:50051"
+    environment:
+      GRPC_PORT: 50051
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - grpc-network
+
+  # API 1 - FastAPI HTTP Server + gRPC Client
+  api1:
+    build:
+      context: ./api1
+      dockerfile: Dockerfile
+    container_name: grpc-demo-api1
+    ports:
+      - "8001:8001"
+    environment:
+      PORT: 8001
+      GRPC_HOST: api2
+      GRPC_PORT: 50051
+    depends_on:
+      - api2
+    networks:
+      - grpc-network
+
+  # Logger Service - Queue Consumer
+  logger-service:
+    build:
+      context: ./logger-service
+      dockerfile: Dockerfile
+    container_name: grpc-demo-logger
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USER: guest
+      RABBITMQ_PASSWORD: guest
+    volumes:
+      - ./logs:/app/logs
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - grpc-network
+
+networks:
+  grpc-network:
+    driver: bridge
